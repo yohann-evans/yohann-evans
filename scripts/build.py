@@ -25,8 +25,9 @@ def readme(config: dict, data: ProfileData) -> str:
     links += [(link["label"], link["url"]) for link in config["links"]]
     link_row = " · ".join(f'<a href="{escape(url)}">{escape(label)}</a>' for label, url in links)
 
+    scope = " (public activity only)" if data.public_only else ""
     rows = [
-        ("Lifetime contributions", number(data.lifetime)),
+        ("Lifetime contributions", number(data.lifetime) + scope),
         ("Last year's contributions", number(data.last_year)),
         ("Current streak", days_label(data.current_streak)),
         ("Longest streak", days_label(data.longest_streak)),

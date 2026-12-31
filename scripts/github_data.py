@@ -50,6 +50,7 @@ class ProfileData:
     languages: list[Language] = field(default_factory=list)
     projects: list[Project] = field(default_factory=list)
     updated: date | None = None
+    public_only: bool = False  # the token cannot see private contributions
 
 
 # --- Pure calculations (covered by tests) -----------------------------------
@@ -235,12 +236,12 @@ def collect(config: dict, token: str) -> ProfileData:
     now = datetime.now(timezone.utc).replace(microsecond=0)
 
     account = client.query(ACCOUNT_QUERY, login=login)
-    if config["languages"]["include_private"]:
-        if account["viewer"]["login"].lower() != login.lower():
-            raise GitHubError(
-                "include_private is on, but the token does not belong to "
-                f"{login}. Add a personal token as the PROFILE_TOKEN secret."
-            )
+    is_owner = account["viewer"]["login"].lower() == login.lower()
+    if config["languages"]["include_private"] and not is_owner:
+        raise GitHubError(
+            "include_private is on, but the token does not belong to "
+            f"{login}. Add a personal token as the PROFILE_TOKEN secret."
+        )
 
     user = account["user"]
     collection = user["contributionsCollection"]
@@ -261,4 +262,5 @@ def collect(config: dict, token: str) -> ProfileData:
         ),
         projects=resolve_projects(config["projects"], client),
         updated=now.date(),
+        public_only=not is_owner,
     )
