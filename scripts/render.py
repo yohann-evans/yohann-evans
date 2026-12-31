@@ -39,7 +39,6 @@ class Layout:
     body: int
     small: int
     term_font: float
-    term_width: int
     gap: int  # vertical space between sections
     star_count: int
 
@@ -48,8 +47,8 @@ class Layout:
         return self.width < 500
 
 
-WIDE = Layout("wide", 840, 38, 16, 13, 14, 500, 64, 15)
-NARROW = Layout("narrow", 360, 31, 15, 12.5, 13, 360, 52, 12)
+WIDE = Layout("wide", 840, 38, 16, 13, 15, 64, 15)
+NARROW = Layout("narrow", 360, 31, 15, 12.5, 13, 52, 12)
 LAYOUTS = (WIDE, NARROW)
 
 
@@ -184,101 +183,84 @@ def section_title(layout: Layout, y: float, label: str) -> str:
     )
 
 
-def header(layout: Layout, y: float, config: dict) -> tuple[str, float, str, float]:
-    """Name, then introduction, typed like terminal output. Also returns the end time."""
-    rng = random.Random(11)
-    name = config["name"]
-    names = [name["first"], name["last"]] if layout.narrow else [f"{name['first']} {name['last']}"]
-    limit = int(layout.width / (layout.body * 0.602))
-    intro = textwrap.wrap(config["introduction"], limit)
-    # (line, class, font size, line height, seconds per character)
-    lines = [(line, "text b", layout.name_size, 1.2, 0.055) for line in names]
-    lines += [(line, "soft", layout.body, 1.6, 0.024) for line in intro]
-
-    out, css, clock = [], [".hc{opacity:0}"], 0.4
-    for index, (line, cls, size, leading, pace) in enumerate(lines):
-        if index == len(names):
-            y += 8
-            clock += 0.35
-        y += size * leading
-        advance, start, steps = size * 0.602, clock, [(0.0, 0)]
-        for column, char in enumerate(line):
-            clock += pace * rng.uniform(0.6, 1.4)
-            steps.append((clock - start, column + 1))
-            if char != " ":
-                out.append(text(column * advance, y, char, f"{cls} mono k", size, f' style="animation-delay:{n(clock)}s"'))
-        clock += 0.12
-        length = clock - start
-        frames = "".join(
-            f"{n(100 * t / length)}%{{opacity:1;transform:translateX({n(c * advance)}px)}}" for t, c in steps
-        )
-        # Each line has its own caret, invisible except while that line is typed.
-        css.append(f"@keyframes h{index}{{{frames}}}.hc{index}{{animation:h{index} {n(length)}s step-end {n(start)}s}}")
-        out.append(
-            f'<rect class="accent hc hc{index}" y="{n(y - size * 0.82)}" width="{n(advance * 0.9)}" height="{n(size * 1.05)}"/>'
-        )
-    return "".join(out), y, "".join(css), clock
-
-
-def terminal(layout: Layout, y: float, config: dict, start: float) -> tuple[str, float, str]:
+def terminal(layout: Layout, y: float, config: dict) -> tuple[str, float, str]:
     """A session typed once. Without animation support the finished text is shown."""
     rng = random.Random(3)
     size, advance = layout.term_font, layout.term_font * 0.602
     pad, bar, row = 16, 30, size * 1.65
-    prompt, lines = config["prompt"], config["lines"]
-    rows = sum(2 if line.get("output") else 1 for line in lines) + 1
-    height = bar + pad * 1.6 + rows * row
-    left = pad
-    out = [
-        f'<rect x=".5" y="{n(y + .5)}" width="{layout.term_width - 1}" height="{n(height)}" rx="8" class="panel" opacity=".9"/>'
-        f'<rect x=".5" y="{n(y + .5)}" width="{layout.term_width - 1}" height="{n(height)}" rx="8" class="line"/>'
-        f'<path class="line" d="M1 {n(y + bar)}H{layout.term_width - 1}"/>',
-        text(layout.term_width / 2, y + 19.5, prompt.split(":")[0] + ": ~", "mute mono", 11.5, ' text-anchor="middle"'),
-    ]
+    width = layout.width
+    prompt = config["terminal"]["prompt"]
+    name = config["name"]
+    names = [name["first"], name["last"]] if layout.narrow else [f"{name['first']} {name['last']}"]
+    typed_from = pad + (len(prompt) + 1) * advance
 
-    def fixed(x, baseline, content, cls, delay) -> str:
-        style = f' textLength="{n(len(content) * advance)}" style="animation-delay:{n(delay)}s"'
-        return text(x, baseline, content, f"{cls} mono k", size, style)
+    out: list[str] = []
+    caret: list[tuple[float, float, float, float]] = []  # (time, x, baseline, scale)
+    clock, baseline = 0.0, y + bar + pad * 0.6 + size
 
-    clock, baseline = start + 0.7, y + bar + pad * 0.6 + size
-    caret: list[tuple[float, float, float]] = []  # (time, x, baseline)
-    typed_from = left + (len(prompt) + 1) * advance
-    for index, line in enumerate(lines):
-        shown_at = start if index == 0 else clock
-        out.append(fixed(left, baseline, prompt, "accent", shown_at))
-        caret.append((shown_at, typed_from, baseline))
-        if index:
-            clock += 0.9
-        for column, char in enumerate(line["command"]):
-            clock += rng.uniform(0.07, 0.17)
-            x = typed_from + column * advance
+    def show(content: str, cls: str) -> None:
+        style = f' textLength="{n(len(content) * advance)}" style="animation-delay:{n(clock)}s"'
+        out.append(text(pad, baseline, content, f"{cls} mono k", size, style))
+
+    def type_out(content: str, x: float, font: float, pace: tuple[float, float]) -> None:
+        nonlocal clock
+        step = font * 0.602
+        for column, char in enumerate(content):
+            clock += rng.uniform(*pace)
             if char != " ":
-                out.append(text(x, baseline, char, "text mono k", size, f' style="animation-delay:{n(clock)}s"'))
-            caret.append((clock, x + advance, baseline))
-        clock += 0.45
-        baseline += row
-        if line.get("output"):
-            out.append(fixed(left, baseline, line["output"], "soft", clock))
-            baseline += row
-        clock += 0.02
-    out.append(fixed(left, baseline, prompt, "accent", clock))
-    caret.append((clock, typed_from, baseline))
+                bold = "" if font == size else " b"
+                style = f' style="animation-delay:{n(clock)}s"'
+                out.append(text(x + column * step, baseline, char, f"text{bold} mono k", font, style))
+            caret.append((clock, x + (column + 1) * step, baseline, font / size))
+
+    for line in config["terminal"]["lines"]:
+        show(prompt, "accent")
+        caret.append((clock, typed_from, baseline, 1))
+        clock += 0.6
+        type_out(line["command"], typed_from, size, (0.06, 0.14))
+        clock += 0.35
+        for output in line.get("output", []):
+            if output == "{name}":
+                baseline += layout.name_size * 0.28
+                for part in names:
+                    baseline += layout.name_size * 1.08
+                    type_out(part, pad, layout.name_size, (0.02, 0.05))
+                baseline += layout.name_size * 0.22
+                clock += 0.15
+                continue
+            content = config["introduction"] if output == "{introduction}" else output
+            for part in textwrap.wrap(content, int((width - 2 * pad) / advance)):
+                baseline += row
+                show(part, "soft")
+        baseline += row * 1.2
+    show(prompt, "accent")
+    caret.append((clock, typed_from, baseline, 1))
+    height = baseline + pad * 1.1 - y
 
     # The caret rests at its final position; keyframes replay how it got there.
     steps = "".join(
-        f"{n(100 * (t - start) / (clock - start))}%{{transform:translate({n(x - typed_from)}px,{n(b - baseline)}px)}}"
-        for t, x, b in caret
+        f"{n(100 * t / clock)}%{{transform:translate({n(x - typed_from)}px,{n(b - baseline)}px) scale({n(k)})}}"
+        for t, x, b, k in caret
     )
     css = (
         "@keyframes k{from{opacity:0}to{opacity:1}}.k{animation:k .01s linear both}"
         f"@keyframes c{{{steps}}}@keyframes blink{{50%{{opacity:0}}}}"
-        f".c{{animation:c {n(clock - start)}s step-end {n(start)}s both,blink 1.1s step-end {n(clock)}s infinite}}"
+        f".c{{animation:c {n(clock)}s step-end both,blink 1.1s step-end {n(clock)}s infinite}}"
     )
-    out.append(
-        f'<g class="k" style="animation-delay:{n(start)}s"><rect class="accent c" x="{n(typed_from)}" y="{n(baseline - size * 0.88)}" '
-        f'width="{n(advance)}" height="{n(size * 1.15)}"/></g>'
+    box = f'x=".5" y="{n(y + 0.5)}" width="{width - 1}" height="{n(height)}" rx="8"'
+    title = prompt.split(":")[0] + ": ~"
+    # Slightly see-through, so the shooting stars stay visible behind the panel.
+    frame = (
+        f'<rect {box} class="panel" opacity=".75"/><rect {box} class="line"/>'
+        f'<path class="line" d="M1 {n(y + bar)}H{width - 1}"/>'
+        + text(width / 2, y + 19.5, title, "mute mono", 11.5, ' text-anchor="middle"')
     )
-    return "".join(out), y + height, css
+    # Drawn around a baseline origin, so that scaling keeps it on the text line.
+    block = (
+        f'<g transform="translate({n(typed_from)} {n(baseline)})"><rect class="accent c" '
+        f'y="{n(-size * 0.88)}" width="{n(advance)}" height="{n(size * 1.15)}"/></g>'
+    )
+    return frame + "".join(out) + block, y + height, css
 
 
 def day_range(streak: Streak | None) -> str:
@@ -504,9 +486,7 @@ def footer(layout: Layout, y: float, content: str, updated: date | None) -> tupl
 
 def render(layout: Layout, config: dict, data: ProfileData) -> str:
     body = []
-    part, y, header_css, typed_at = header(layout, 14, config)
-    body.append(part)
-    part, y, terminal_css = terminal(layout, y + 30, config["terminal"], typed_at)
+    part, y, terminal_css = terminal(layout, 4, config)
     body.append(part)
     part, y, stats_css = statistics(layout, y + layout.gap, data)
     body.append(part)
@@ -527,6 +507,6 @@ def render(layout: Layout, config: dict, data: ProfileData) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{layout.width}" height="{height}" '
         f'viewBox="0 0 {layout.width} {height}" role="img"><title>{escape(title)}</title>'
-        f"{stylesheet(star_css + header_css + terminal_css + stats_css)}<defs>{defs}</defs>"
+        f"{stylesheet(star_css + terminal_css + stats_css)}<defs>{defs}</defs>"
         f"{night_sky(layout, height)}<g>{stars}</g>{''.join(body)}</svg>\n"
     )

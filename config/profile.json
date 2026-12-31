@@ -7,8 +7,9 @@
   "terminal": {
     "prompt": "yohann@github:~$",
     "lines": [
-      { "command": "whoami", "output": "Software Engineering Student" },
-      { "command": "echo $FOCUS", "output": "Development · Linux · Cybersecurity" }
+      { "command": "whoami", "output": ["{name}", "Software Engineering Student"] },
+      { "command": "cat about.txt", "output": ["{introduction}"] },
+      { "command": "echo $FOCUS", "output": ["Development · Linux · Cybersecurity"] }
     ]
   },
 

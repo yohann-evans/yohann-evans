@@ -8,9 +8,9 @@ by hand from the Actions tab (**Run workflow**). GitHub's image cache can delay 
 
 | Key | Purpose |
 | --- | --- |
-| `name`, `introduction`, `footer` | Page text. The name and introduction are typed at the top |
+| `name`, `introduction`, `footer` | Page text |
 | `subtitle` | Used only in the image description and the text version |
-| `terminal.lines` | Commands typed in the terminal, each with an optional `output` (about 38 characters at most) |
+| `terminal.lines` | Commands typed in the terminal, each with a list of `output` lines. `{name}` prints your name in large type, `{introduction}` prints the introduction |
 | `languages.include_private` | Count private repositories. Off by default, see below |
 | `languages.include_forks` | Count forks. Off by default |
 | `languages.exclude_repositories` | Repositories to ignore. This one is excluded so its generator does not skew the result |
