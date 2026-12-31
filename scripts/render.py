@@ -289,8 +289,6 @@ def statistics(layout: Layout, y: float, data: ProfileData) -> tuple[str, float]
     big, mid, small = (56, 25, layout.small)
     top = y + 58
     since = f"since {data.first_year}" if data.first_year else "unavailable"
-    if data.public_only:
-        since += " · public activity only"
     out += [
         text(-2, top + 12, number(data.lifetime), "text b", big, ' letter-spacing="-1.5"'),
         text(0, top + 38, "Lifetime contributions", "soft", small + 1),

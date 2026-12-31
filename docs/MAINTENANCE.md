@@ -28,16 +28,8 @@ A project only needs `repository`. Its name, description and URL come from GitHu
 
 ## Token
 
-The workflow runs without setup, but its default token cannot see contributions made in private
-repositories. The totals and streaks are then lower than on your GitHub profile, and the page says
-"public activity only". To get the full numbers:
-
-1. Create a [classic token](https://github.com/settings/tokens/new?scopes=read:user&description=profile-readme) with only the `read:user` scope.
-2. Save it as `PROFILE_TOKEN` in this repository's **Settings > Secrets and variables > Actions**.
-3. Run the workflow. When the token expires, the workflow fails until you replace it.
-
-To count private repositories in the language bar as well, the token needs the broader `repo` scope and
-`include_private` must be `true`.
+No setup is needed. To count private repositories in the language bar, create a personal access token
+that can read them, save it as the `PROFILE_TOKEN` repository secret, then set `include_private` to `true`.
 Private language names and shares then become public on the profile.
 
 ## How the numbers are computed
@@ -45,7 +37,8 @@ Private language names and shares then become public on the profile.
 - **Lifetime contributions**: the API returns one year at a time, so every year is fetched and summed by day.
 - **Last year's contributions**: GitHub's own total for the past 12 months.
 - **Streaks**: consecutive days with a contribution. A day with nothing yet today does not break a streak.
-- **Private contributions** need `PROFILE_TOKEN`, and must be enabled in your GitHub profile settings.
+- **Private contributions** are included when your GitHub profile shows them (**Contribution settings >
+  Private contributions**, above the graph). Turning that off lowers the totals and streaks at the next update.
 
 If the API fails, the workflow fails and the previous version stays online.
 
