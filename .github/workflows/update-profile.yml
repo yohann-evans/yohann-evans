@@ -1,0 +1,42 @@
+name: Update profile
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # every day, 04:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["config/**", "scripts/**", "tests/**", ".github/workflows/update-profile.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-profile
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Test
+        run: python3 -m unittest discover -s tests
+
+      - name: Build
+        env:
+          # PROFILE_TOKEN is optional: only needed to read private repositories.
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/build.py
+
+      - name: Commit changes
+        run: |
+          git add README.md assets
+          git diff --cached --quiet && exit 0
+          # Committed as the bot so updates never inflate the contribution stats.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update profile data"
+          git pull --rebase
+          git push

@@ -1,0 +1,37 @@
+{
+  "username": "yohann-evans",
+  "name": { "first": "Yohann Evans", "last": "KAMGANG NGUEUKEU" },
+  "subtitle": "Software Engineering Student · Cybersecurity Enthusiast",
+  "introduction": "Building things, experimenting and understanding how things work.",
+
+  "terminal": {
+    "prompt": "yohann@github:~$",
+    "lines": [
+      { "command": "whoami", "output": "Software Engineering Student" },
+      { "command": "echo $FOCUS", "output": "Development · Linux · Cybersecurity" }
+    ]
+  },
+
+  "languages": {
+    "include_private": false,
+    "include_forks": false,
+    "exclude_repositories": ["yohann-evans"],
+    "max_shown": 6
+  },
+
+  "projects": [
+    { "repository": "yohann-evans/Epitagrades" }
+  ],
+
+  "internship": {
+    "enabled": true,
+    "text": "Currently looking for an internship as part of my engineering studies.",
+    "status": "Actively looking",
+    "dates": "28 June – 15 August",
+    "field": "Open to any field, ideally IT"
+  },
+
+  "links": [],
+
+  "footer": "BUILT WITH CURIOSITY · POWERED BY COFFEE AND LINUX ☕"
+}
