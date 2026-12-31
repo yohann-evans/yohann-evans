@@ -4,20 +4,21 @@
 <source media="(max-width: 640px), (min-width: 768px) and (max-width: 900px)" srcset="assets/profile-narrow.svg">
 <img src="assets/profile-wide.svg" width="100%" alt="Yohann Evans KAMGANG NGUEUKEU. Software Engineering Student · Cybersecurity Enthusiast. Full text version below.">
 </picture>
-<p><a href="https://github.com/yohann-evans/Epitagrades">Epitagrades</a></p>
+<p><a href="https://github.com/yohann-evans/Epitagrades">Epitagrades</a> · <a href="https://yohannevans.com/contact">Contact</a></p>
 </div>
 
 <details>
 <summary><sub>Text version</sub></summary>
 <p><strong>Yohann Evans KAMGANG NGUEUKEU</strong><br>Software Engineering Student · Cybersecurity Enthusiast<br>Building things, experimenting and understanding how things work.</p>
 <ul>
-<li>Lifetime contributions: 148</li>
-<li>Last year&#x27;s contributions: 146</li>
+<li>Lifetime contributions: 150</li>
+<li>Last year&#x27;s contributions: 148</li>
 <li>Current streak: 1 day</li>
 <li>Longest streak: 5 days</li>
 <li>Public repositories: 4</li>
 <li>Languages: HTML 60.6%, CSS 17.8%, Python 13.4%, JavaScript 8.2%</li>
-<li>Working on Epitagrades: Areal overview of your grades over all EPITA marking platforms</li>
+<li>Working on Epitagrades: A real overview of your grades over all EPITA marking platforms</li>
 <li>Internship search: Actively looking, 28 June – 15 August. Open to any field, ideally IT.</li>
+<li>Contact: yohannevans.com/contact</li>
 </ul>
 </details>
