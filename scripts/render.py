@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import math
 import random
+import textwrap
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from xml.sax.saxutils import escape
 
 from github_data import ProfileData, Streak
@@ -183,25 +184,43 @@ def section_title(layout: Layout, y: float, label: str) -> str:
     )
 
 
-def header(layout: Layout, y: float, config: dict) -> tuple[str, float]:
-    name, out = config["name"], []
-    lines = [name["first"], name["last"]] if layout.narrow else [f"{name['first']} {name['last']}"]
-    for line in lines:
-        y += layout.name_size * 1.12
-        out.append(text(0, y, line, "text b", layout.name_size, ' letter-spacing="-.4"'))
-    y += 6
-    subtitle = config["subtitle"]
-    for line in subtitle.split(" · ") if layout.narrow else [subtitle]:
-        y += layout.body * 1.6
-        out.append(text(0, y, line, "accent", layout.body))
-    y += 4
-    for line in wrap(config["introduction"], layout.body, layout.width):
-        y += layout.body * 1.6
-        out.append(text(0, y, line, "soft", layout.body))
-    return "".join(out), y
+def header(layout: Layout, y: float, config: dict) -> tuple[str, float, str, float]:
+    """Name, then introduction, typed like terminal output. Also returns the end time."""
+    rng = random.Random(11)
+    name = config["name"]
+    names = [name["first"], name["last"]] if layout.narrow else [f"{name['first']} {name['last']}"]
+    limit = int(layout.width / (layout.body * 0.602))
+    intro = textwrap.wrap(config["introduction"], limit)
+    # (line, class, font size, line height, seconds per character)
+    lines = [(line, "text b", layout.name_size, 1.2, 0.055) for line in names]
+    lines += [(line, "soft", layout.body, 1.6, 0.024) for line in intro]
+
+    out, css, clock = [], [".hc{opacity:0}"], 0.4
+    for index, (line, cls, size, leading, pace) in enumerate(lines):
+        if index == len(names):
+            y += 8
+            clock += 0.35
+        y += size * leading
+        advance, start, steps = size * 0.602, clock, [(0.0, 0)]
+        for column, char in enumerate(line):
+            clock += pace * rng.uniform(0.6, 1.4)
+            steps.append((clock - start, column + 1))
+            if char != " ":
+                out.append(text(column * advance, y, char, f"{cls} mono k", size, f' style="animation-delay:{n(clock)}s"'))
+        clock += 0.12
+        length = clock - start
+        frames = "".join(
+            f"{n(100 * t / length)}%{{opacity:1;transform:translateX({n(c * advance)}px)}}" for t, c in steps
+        )
+        # Each line has its own caret, invisible except while that line is typed.
+        css.append(f"@keyframes h{index}{{{frames}}}.hc{index}{{animation:h{index} {n(length)}s step-end {n(start)}s}}")
+        out.append(
+            f'<rect class="accent hc hc{index}" y="{n(y - size * 0.82)}" width="{n(advance * 0.9)}" height="{n(size * 1.05)}"/>'
+        )
+    return "".join(out), y, "".join(css), clock
 
 
-def terminal(layout: Layout, y: float, config: dict) -> tuple[str, float, str]:
+def terminal(layout: Layout, y: float, config: dict, start: float) -> tuple[str, float, str]:
     """A session typed once. Without animation support the finished text is shown."""
     rng = random.Random(3)
     size, advance = layout.term_font, layout.term_font * 0.602
@@ -221,11 +240,11 @@ def terminal(layout: Layout, y: float, config: dict) -> tuple[str, float, str]:
         style = f' textLength="{n(len(content) * advance)}" style="animation-delay:{n(delay)}s"'
         return text(x, baseline, content, f"{cls} mono k", size, style)
 
-    clock, baseline = 0.7, y + bar + pad * 0.6 + size
+    clock, baseline = start + 0.7, y + bar + pad * 0.6 + size
     caret: list[tuple[float, float, float]] = []  # (time, x, baseline)
     typed_from = left + (len(prompt) + 1) * advance
     for index, line in enumerate(lines):
-        shown_at = 0 if index == 0 else clock
+        shown_at = start if index == 0 else clock
         out.append(fixed(left, baseline, prompt, "accent", shown_at))
         caret.append((shown_at, typed_from, baseline))
         if index:
@@ -247,17 +266,17 @@ def terminal(layout: Layout, y: float, config: dict) -> tuple[str, float, str]:
 
     # The caret rests at its final position; keyframes replay how it got there.
     steps = "".join(
-        f"{n(100 * t / clock)}%{{transform:translate({n(x - typed_from)}px,{n(b - baseline)}px)}}"
+        f"{n(100 * (t - start) / (clock - start))}%{{transform:translate({n(x - typed_from)}px,{n(b - baseline)}px)}}"
         for t, x, b in caret
     )
     css = (
         "@keyframes k{from{opacity:0}to{opacity:1}}.k{animation:k .01s linear both}"
         f"@keyframes c{{{steps}}}@keyframes blink{{50%{{opacity:0}}}}"
-        f".c{{animation:c {n(clock)}s step-end both,blink 1.1s step-end {n(clock)}s infinite}}"
+        f".c{{animation:c {n(clock - start)}s step-end {n(start)}s both,blink 1.1s step-end {n(clock)}s infinite}}"
     )
     out.append(
-        f'<rect class="accent c" x="{n(typed_from)}" y="{n(baseline - size * 0.88)}" '
-        f'width="{n(advance)}" height="{n(size * 1.15)}"/>'
+        f'<g class="k" style="animation-delay:{n(start)}s"><rect class="accent c" x="{n(typed_from)}" y="{n(baseline - size * 0.88)}" '
+        f'width="{n(advance)}" height="{n(size * 1.15)}"/></g>'
     )
     return "".join(out), y + height, css
 
@@ -284,13 +303,91 @@ def days_label(streak: Streak | None) -> str:
     return f"{streak.days} day{'' if streak.days == 1 else 's'}"
 
 
-def statistics(layout: Layout, y: float, data: ProfileData) -> tuple[str, float]:
+ROLL = 12  # digits that scroll past before a counter settles
+
+
+def counter(x: float, y: float, label: str, size: float, key: str, delay: float) -> str:
+    """Draw "1,234 days" with digits that roll into place. At rest they show the value."""
+    figure, _, unit = label.partition(" ")
+    if not figure[0].isdigit():
+        return text(x, y, label, "text b", size)
+    row, left, wheels = size * 1.2, x, []
+    for position, char in enumerate(figure):
+        advance = size * (0.58 if char.isdigit() else 0.27)
+        middle = left + advance / 2
+        if char.isdigit():
+            column = "".join(
+                f'<tspan x="{n(middle)}" y="{n(y - step * row)}">{(int(char) - step) % 10}</tspan>'
+                for step in range(ROLL + 1)
+            )
+            wheels.append(
+                f'<text class="text b r{key}" font-size="{n(size)}" text-anchor="middle" '
+                f'style="animation-delay:{n(delay + position * 0.18)}s">{column}</text>'
+            )
+        else:
+            wheels.append(text(middle, y, char, "text b", size, ' text-anchor="middle"'))
+        left += advance
+    clip = f"n{n(x)}-{n(y)}".replace(".", "_")
+    out = (
+        f'<clipPath id="{clip}"><rect x="{n(x - 4)}" y="{n(y - size * 0.92)}" '
+        f'width="{n(left - x + 8)}" height="{n(size * 1.16)}"/></clipPath>'
+        f'<g clip-path="url(#{clip})">{"".join(wheels)}</g>'
+    )
+    return out + (text(left + size * 0.24, y, unit, "text b", size) if unit else "")
+
+
+def activity_signal(layout: Layout, y: float, weekly: list[int], today: date) -> tuple[str, float, str]:
+    """Weekly contributions as a line that draws itself, then carries a moving pulse."""
+    peak = max(weekly)
+    top, base, right = y + 40, y + 104, layout.width - 8
+    points = [
+        (right * i / (len(weekly) - 1), base - (base - top) * value / peak)
+        for i, value in enumerate(weekly)
+    ]
+    line = "M" + "L".join(f"{n(px)} {n(py)}" for px, py in points)
+    best = weekly.index(peak)
+    px, py = points[best]
+    anchor = "end" if px > layout.width * 0.7 else "start"
+    shift = -10 if anchor == "end" else 10
+    end_x, end_y = points[-1]
+    out = [
+        text(0, y, "Contributions per week", "soft", layout.small),
+        f'<path class="line" d="M0 {n(base)}H{n(right)}"/>',
+        f'<path class="area" d="{line}V{n(base)}H0z"/>',
+        f'<path class="sig draw" pathLength="1000" d="{line}"/>',
+        f'<path class="sig glow" pathLength="1000" d="{line}"/>',
+        f'<path class="sig head" pathLength="1000" d="{line}"/>',
+        text(px + shift, py + 5, f"Peak: {peak}", "soft", layout.small, f' text-anchor="{anchor}"'),
+        f'<circle class="accent ping" cx="{n(end_x)}" cy="{n(end_y)}" r="4"/>',
+        f'<circle class="accent" cx="{n(end_x)}" cy="{n(end_y)}" r="4"/>',
+    ]
+    first = today - timedelta(days=7 * len(weekly) - 1)
+    out.append(text(0, base + 20, f"{first:%b %Y}", "mute", layout.small - 0.5))
+    out.append(text(layout.width, base + 20, "Today", "mute", layout.small - 0.5, ' text-anchor="end"'))
+    css = (
+        ".sig{fill:none;stroke-width:2;stroke-linejoin:round}"
+        f".draw{{stroke:{DARK['l3']};stroke-dasharray:1000;animation:draw 3.2s ease-in-out .8s backwards}}"
+        f".area{{fill:{DARK['l3']};fill-opacity:.12;animation:k 1.4s ease-out 3.4s backwards}}"
+        f".head,.glow{{stroke:{DARK['l4']};stroke-dasharray:45 2000;stroke-dashoffset:46;animation:run 8s linear 4.5s infinite}}"
+        ".glow{stroke-width:8;stroke-opacity:.22}"
+        "@keyframes draw{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}"
+        "@keyframes run{0%{stroke-dashoffset:46}70%,100%{stroke-dashoffset:-1001}}"
+        # The pulse reaches today's dot at 70% of the same 8 s cycle, which sets off the ping.
+        ".ping{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 8s ease-out 4.5s infinite}"
+        "@keyframes ping{0%,68%{opacity:0;transform:scale(1)}70%{opacity:.6}88%,100%{opacity:0;transform:scale(4)}}"
+        f"@media(prefers-color-scheme:light){{.draw{{stroke:{LIGHT['l3']}}}.area{{fill:{LIGHT['l3']}}}"
+        f".head,.glow{{stroke:{LIGHT['l4']}}}}}"
+    )
+    return "".join(out), base + 20, css
+
+
+def statistics(layout: Layout, y: float, data: ProfileData) -> tuple[str, float, str]:
     out = [section_title(layout, y, "GITHUB ACTIVITY")]
     big, mid, small = (56, 25, layout.small)
     top = y + 58
     since = f"since {data.first_year}" if data.first_year else "unavailable"
     out += [
-        text(-2, top + 12, number(data.lifetime), "text b", big, ' letter-spacing="-1.5"'),
+        counter(-2, top + 12, number(data.lifetime), big, "b", 0.8),
         text(0, top + 38, "Lifetime contributions", "soft", small + 1),
         text(0, top + 57, since, "mute", small),
     ]
@@ -306,11 +403,21 @@ def statistics(layout: Layout, y: float, data: ProfileData) -> tuple[str, float]
         columns, grid_y = (330, 600), top - 8
     for i, (value, label, detail) in enumerate(cells):
         x, cy = columns[i % 2], grid_y + (i // 2) * 88
-        out.append(text(x, cy, value, "text b", mid))
+        out.append(counter(x, cy, value, mid, "m", 1.1 + i * 0.25))
         out.append(text(x, cy + 21, label, "soft", small))
         if detail:
             out.append(text(x, cy + 39, detail, "mute", small - 0.5))
-    return "".join(out), grid_y + 88 + 39
+    css = "".join(
+        f"@keyframes r{key}{{from{{transform:translateY({n(ROLL * size * 1.2)}px)}}to{{transform:none}}}}"
+        f".r{key}{{animation:r{key} 2.2s cubic-bezier(.16,.8,.24,1) backwards}}"
+        for key, size in (("b", big), ("m", mid))
+    )
+    y = grid_y + 88 + 39
+    if data.updated and any(data.weekly):
+        part, y, signal_css = activity_signal(layout, y + 44, data.weekly, data.updated)
+        out.append(part)
+        css += signal_css
+    return "".join(out), y, css
 
 
 def percent(share: float) -> str:
@@ -366,12 +473,14 @@ def internship(layout: Layout, y: float, config: dict) -> tuple[str, float]:
         out.append(text(0, y, line, "text", layout.body))
     y += 34
     facts = [("Status", config["status"]), ("Dates", config["dates"]), ("Field", config["field"])]
+    if config.get("contact"):
+        facts.append(("Contact", config["contact"]))
     for i, (label, value) in enumerate(facts):
-        x, cy = (0, y + i * 27) if layout.narrow else ((0, 250, 500)[i], y)
+        x, cy = (0, y + i * 27) if layout.narrow else ((0, 160, 365, 625)[i], y)
         vx, vy = (x + 62, cy) if layout.narrow else (x, cy + 22)
         out.append(text(x, cy, label, "mute", layout.small))
         out.append(text(vx, vy, value, "accent b" if i == 0 else "text", layout.body - 1))
-    return "".join(out), y + (54 if layout.narrow else 22)
+    return "".join(out), y + ((len(facts) - 1) * 27 if layout.narrow else 22)
 
 
 def footer(layout: Layout, y: float, content: str, updated: date | None) -> tuple[str, float]:
@@ -395,11 +504,11 @@ def footer(layout: Layout, y: float, content: str, updated: date | None) -> tupl
 
 def render(layout: Layout, config: dict, data: ProfileData) -> str:
     body = []
-    part, y = header(layout, 14, config)
+    part, y, header_css, typed_at = header(layout, 14, config)
     body.append(part)
-    part, y, terminal_css = terminal(layout, y + 30, config["terminal"])
+    part, y, terminal_css = terminal(layout, y + 30, config["terminal"], typed_at)
     body.append(part)
-    part, y = statistics(layout, y + layout.gap, data)
+    part, y, stats_css = statistics(layout, y + layout.gap, data)
     body.append(part)
     part, y = languages(layout, y + layout.gap, data)
     body.append(part)
@@ -418,6 +527,6 @@ def render(layout: Layout, config: dict, data: ProfileData) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{layout.width}" height="{height}" '
         f'viewBox="0 0 {layout.width} {height}" role="img"><title>{escape(title)}</title>'
-        f"{stylesheet(star_css + terminal_css)}<defs>{defs}</defs>"
+        f"{stylesheet(star_css + header_css + terminal_css + stats_css)}<defs>{defs}</defs>"
         f"{night_sky(layout, height)}<g>{stars}</g>{''.join(body)}</svg>\n"
     )

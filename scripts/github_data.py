@@ -49,6 +49,7 @@ class ProfileData:
     public_repos: int | None = None
     languages: list[Language] = field(default_factory=list)
     projects: list[Project] = field(default_factory=list)
+    weekly: list[int] = field(default_factory=list)  # oldest first, last one ends today
     updated: date | None = None
 
 
@@ -67,6 +68,14 @@ def compute_streaks(days: dict[date, int]) -> tuple[Streak, Streak]:
             longest = run
     alive = run.end is not None and (max(days) - run.end).days <= 1
     return (run if alive else Streak(0)), longest
+
+
+def weekly_totals(days: dict[date, int], today: date, weeks: int = 52) -> list[int]:
+    """Contributions per 7-day window, oldest first; the last window ends today."""
+    return [
+        sum(days.get(today - timedelta(days=7 * w + d), 0) for d in range(7))
+        for w in reversed(range(weeks))
+    ]
 
 
 def aggregate_languages(repos: list[dict], max_shown: int) -> list[Language]:
@@ -260,5 +269,6 @@ def collect(config: dict, token: str) -> ProfileData:
             config["languages"]["max_shown"],
         ),
         projects=resolve_projects(config["projects"], client),
+        weekly=weekly_totals(days, now.date()),
         updated=now.date(),
     )

@@ -8,14 +8,15 @@ by hand from the Actions tab (**Run workflow**). GitHub's image cache can delay 
 
 | Key | Purpose |
 | --- | --- |
-| `name`, `subtitle`, `introduction`, `footer` | Page text |
+| `name`, `introduction`, `footer` | Page text. The name and introduction are typed at the top |
+| `subtitle` | Used only in the image description and the text version |
 | `terminal.lines` | Commands typed in the terminal, each with an optional `output` (about 38 characters at most) |
 | `languages.include_private` | Count private repositories. Off by default, see below |
 | `languages.include_forks` | Count forks. Off by default |
 | `languages.exclude_repositories` | Repositories to ignore. This one is excluded so its generator does not skew the result |
 | `languages.max_shown` | Number of entries before the rest is grouped as "Other" |
 | `projects` | Projects under "Currently working on" |
-| `internship` | Status, dates and field. Set `enabled` to `false` to hide the section |
+| `internship` | Status, dates, field and contact address. Set `enabled` to `false` to hide the section |
 | `links` | Links under the image, for example `{ "label": "LinkedIn", "url": "https://..." }` |
 
 A project only needs `repository`. Its name, description and URL come from GitHub unless you override them:
@@ -36,6 +37,7 @@ Private language names and shares then become public on the profile.
 
 - **Lifetime contributions**: the API returns one year at a time, so every year is fetched and summed by day.
 - **Last year's contributions**: GitHub's own total for the past 12 months.
+- **Contributions per week**: the past 52 windows of 7 days, the last one ending today.
 - **Streaks**: consecutive days with a contribution. A day with nothing yet today does not break a streak.
 - **Private contributions** are included when your GitHub profile shows them (**Contribution settings >
   Private contributions**, above the graph). Turning that off lowers the totals and streaks at the next update.

@@ -28,10 +28,13 @@
     "text": "Currently looking for an internship as part of my engineering studies.",
     "status": "Actively looking",
     "dates": "28 June – 15 August",
-    "field": "Open to any field, ideally IT"
+    "field": "Open to any field, ideally IT",
+    "contact": "yohannevans.com/contact"
   },
 
-  "links": [],
+  "links": [
+    { "label": "Contact", "url": "https://yohannevans.com/contact" }
+  ],
 
   "footer": "BUILT WITH CURIOSITY · POWERED BY COFFEE AND LINUX ☕"
 }

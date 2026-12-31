@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from github_data import Language, ProfileData, Project, aggregate_languages, compute_streaks
+from github_data import Language, ProfileData, Project, aggregate_languages, compute_streaks, weekly_totals
 from render import LAYOUTS, render
 
 
@@ -34,6 +34,12 @@ class Streaks(unittest.TestCase):
         self.check([1, 1, 1, 1, 1, 1], 6, 6)  # across New Year
 
 
+class Weeks(unittest.TestCase):
+    def test_windows_end_today(self):
+        days = calendar(1, 1, 1, 1, 1, 1, 1, 5)
+        self.assertEqual(weekly_totals(days, date(2027, 1, 4), 3), [0, 1, 11])
+
+
 class Languages(unittest.TestCase):
     def test_bytes_are_summed_across_repositories(self):
         result = aggregate_languages([repo(C=100, Python=50), repo(Python=250)], 6)
@@ -51,7 +57,9 @@ class Languages(unittest.TestCase):
 class Rendering(unittest.TestCase):
     def test_svg_is_valid_with_and_without_data(self):
         config = json.loads((ROOT / "config/profile.json").read_text(encoding="utf-8"))
-        full = ProfileData(languages=[Language("C<&", "#555", 1.0)], projects=[Project("A&B", "x < y", "")])
+        full = ProfileData(
+            lifetime=1234, weekly=[0, 3, 1], updated=date(2026, 12, 31),
+            languages=[Language("C<&", "#555", 1.0)], projects=[Project("A&B", "x < y", "")])
         for data in (ProfileData(), full):
             for layout in LAYOUTS:
                 ET.fromstring(render(layout, config, data))
