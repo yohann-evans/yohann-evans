@@ -11,10 +11,10 @@
 <summary><sub>Text version</sub></summary>
 <p><strong>Yohann Evans KAMGANG NGUEUKEU</strong><br>Software Engineering Student · Cybersecurity Enthusiast<br>Building things, experimenting and understanding how things work.</p>
 <ul>
-<li>Lifetime contributions: 37</li>
-<li>Last year&#x27;s contributions: 35</li>
+<li>Lifetime contributions: 147 (public activity only)</li>
+<li>Last year&#x27;s contributions: 145</li>
 <li>Current streak: 1 day</li>
-<li>Longest streak: 2 days</li>
+<li>Longest streak: 5 days</li>
 <li>Public repositories: 4</li>
 <li>Languages: HTML 60.6%, CSS 17.8%, Python 13.4%, JavaScript 8.2%</li>
 <li>Working on Epitagrades: Areal overview of your grades over all EPITA marking platforms</li>
