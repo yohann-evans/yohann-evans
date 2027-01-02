@@ -13,7 +13,7 @@
 <ul>
 <li>Lifetime contributions: 151</li>
 <li>Last year&#x27;s contributions: 149</li>
-<li>Current streak: 1 day</li>
+<li>Current streak: 0 days</li>
 <li>Longest streak: 5 days</li>
 <li>Public repositories: 4</li>
 <li>Languages: HTML 60.6%, CSS 17.8%, Python 13.4%, JavaScript 8.2%</li>
